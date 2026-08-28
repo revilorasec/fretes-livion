@@ -1,4 +1,4 @@
-import{config,access,repository}from'./repository.js';import{prepareSchema,operationalCounts,pendingCollectionIds,calculateFreightMetrics,calculateExpectedDate,mountNewQuote,openClientFormV130,openAddressFormV130}from'./quote-v130.js';
+import{config,access,repository}from'./repository.js?v=1.3.2';import{prepareSchema,operationalCounts,pendingCollectionIds,calculateFreightMetrics,calculateExpectedDate,mountNewQuote,openClientFormV130,openAddressFormV130}from'./quote-v130.js?v=1.3.2';
 let CFG,CTX,REPO,DB,ETAG,view='dashboard',page=0,query='';const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>'"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
 const brl=v=>v==null?'—':Number(v).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});const date=v=>{if(!v)return'—';const d=new Date(v+'T12:00:00');return isNaN(d)?esc(v):d.toLocaleDateString('pt-BR')};
