@@ -20,7 +20,7 @@ export async function access(cfg){
   if(cfg.mode==='local-test'){return {...cfg.localAdmin,mode:'local-test',temporary:true}}
   if(!cfg.graph.clientId||!cfg.graph.tenantId)throw Error('Configure clientId e tenantId para autenticação Microsoft.');
   if(!window.msal)await loadScript(MSAL);const app=new msal.PublicClientApplication({auth:{clientId:cfg.graph.clientId,authority:`https://login.microsoftonline.com/${cfg.graph.tenantId}`,redirectUri:location.origin+location.pathname},cache:{cacheLocation:'localStorage'}});
-  const resp=await app.handleRedirectPromise();if(resp?.account)app.setActiveAccount(resp.account);let account=app.getActiveAccount()||app.getAllAccounts()[0];if(!account){await app.loginRedirect({scopes:['User.Read','Files.ReadWrite.All']});throw Error('Redirecionando para a Microsoft')}
+  const resp=await app.handleRedirectPromise();if(resp?.account)app.setActiveAccount(resp.account);let account=app.getActiveAccount()||app.getAllAccounts()[0];if(!account){if(window.self!==window.top){const login=await app.loginPopup({scopes:['User.Read','Files.ReadWrite.All']});account=login.account;if(account)app.setActiveAccount(account)}else{await app.loginRedirect({scopes:['User.Read','Files.ReadWrite.All']});throw Error('Redirecionando para a Microsoft')}}
   app.setActiveAccount(account);return {name:account.name||account.username,username:account.username,permissions:[cfg.portal.permission],mode:'graph',app,account};
 }
 export class LocalRepository{
@@ -34,7 +34,7 @@ export class LocalRepository{
 }
 export class GraphRepository{
   constructor(cfg,ctx){this.cfg=cfg;this.ctx=ctx;this.folder=null;this.etag=null;this.raw=null}
-  async token(){const scopes=['User.Read','Files.ReadWrite.All'];if(typeof this.ctx.getAccessToken==='function'){const token=await this.ctx.getAccessToken(scopes);if(!token)throw Error('O Portal não forneceu um token Microsoft válido.');return token}if(!this.ctx.app||!this.ctx.account)throw Error('Contexto Microsoft incompleto. Entre novamente.');try{return(await this.ctx.app.acquireTokenSilent({scopes,account:this.ctx.account})).accessToken}catch(e){await this.ctx.app.acquireTokenRedirect({scopes});throw e}}
+  async token(){const scopes=['User.Read','Files.ReadWrite.All'];if(typeof this.ctx.getAccessToken==='function'){const token=await this.ctx.getAccessToken(scopes);if(!token)throw Error('O Portal não forneceu um token Microsoft válido.');return token}if(!this.ctx.app||!this.ctx.account)throw Error('Contexto Microsoft incompleto. Entre novamente.');try{return(await this.ctx.app.acquireTokenSilent({scopes,account:this.ctx.account})).accessToken}catch(e){if(window.self!==window.top)return(await this.ctx.app.acquireTokenPopup({scopes,account:this.ctx.account})).accessToken;await this.ctx.app.acquireTokenRedirect({scopes});throw e}}
   async req(path,opt={},retry=true){const t=await this.token();const r=await globalThis.fetch('https://graph.microsoft.com/v1.0'+path,{...opt,headers:{Authorization:'Bearer '+t,...opt.headers}});if(r.status===429&&retry){await sleep(1000*Number(r.headers.get('Retry-After')||2));return this.req(path,opt,false)}return r}
   async graphError(r,action='operação'){let detail='';try{const body=await r.clone().json();detail=body?.error?.message||''}catch{}const e=Error(`Falha no Microsoft Graph durante ${action} (HTTP ${r.status})${detail?`: ${detail}`:''}`);e.status=r.status;return e}
   async json(path,opt,action){const r=await this.req(path,opt);if(!r.ok)throw await this.graphError(r,action);return r.status===204?null:r.json()}
