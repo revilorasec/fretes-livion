@@ -1,0 +1,38 @@
+name: Fix shared drive access
+
+on:
+  push:
+    paths:
+      - 'tools/fix_shared_drive_access.py'
+      - '.github/workflows/fix-shared-drive-access.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Apply patch
+        run: python tools/fix_shared_drive_access.py
+      - name: Verify patch
+        run: |
+          grep -q 'driveId' config.local.json
+          grep -q 'localizar a pasta corporativa da Transportadora' js/repository.js
+          grep -q 'repository.js?v=1.3.6' js/app.js
+      - name: Commit generated changes
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add config.local.json js/repository.js js/app.js index.html
+          if git diff --cached --quiet; then
+            echo 'No changes'
+            exit 0
+          fi
+          git commit -m 'fix: acessa pasta corporativa de fretes diretamente'
+          git push
