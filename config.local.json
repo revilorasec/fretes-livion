@@ -5,7 +5,8 @@
     "clientId": "88cf5cba-9f67-467d-8a51-9638200bed52",
     "tenantId": "911e1aee-070e-421b-ae71-439f01c2263e",
     "folder": "00-PORTAL LIVION/COTAÇÃO DE FRETES",
-    "dataPath": "Dados/dados.json"
+    "dataPath": "Dados/dados.json",
+    "driveId": "b!VXQ56DCbpUqLpZcv20CLTu54zOQjrzhLps9TgGfWTtg3fKs9Eh_FSZl0TAmERhaR"
   },
   "portal": {
     "permission": "fretes.acessar",
