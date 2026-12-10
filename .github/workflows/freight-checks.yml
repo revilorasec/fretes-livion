@@ -14,4 +14,4 @@ jobs:
         with:
           node-version: '22'
       - run: node --check js/app.js && node --check js/repository.js && node --check api/handler.mjs
-      - run: node --test tests/security.test.mjs tests/graph-store.test.mjs tests/excel-import.test.mjs
+      - run: node --test tests/security.test.mjs tests/graph-store.test.mjs tests/excel-import.test.mjs tests/catalog.test.mjs

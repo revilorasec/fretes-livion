@@ -1,0 +1,1 @@
+export function validCnpj(value){const d=String(value??'').replace(/\D/g,'');if(d.length!==14||/^(\d)\1{13}$/.test(d))return false;const check=size=>{let factor=size-7,total=0;for(const n of d.slice(0,size)){total+=Number(n)*factor--;if(factor<2)factor=9}const result=11-total%11;return result>9?0:result};return check(12)===Number(d[12])&&check(13)===Number(d[13])}

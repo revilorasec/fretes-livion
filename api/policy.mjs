@@ -1,5 +1,6 @@
+import{validCnpj}from'./cnpj.mjs';
 export const OWNER='cesar.oliver@livionsolutions.com.br';
-export const VERSION='1.4.1';
+export const VERSION='1.5.0';
 export const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 export const email=value=>String(value||'').trim().toLowerCase();
 export function fail(message,status=403){throw Object.assign(new Error(message),{status})}
@@ -8,7 +9,7 @@ export function requireAccess(ctx){if(!ctx?.authenticated||!ctx.apps?.includes('
 export function permissions(ctx){return{read:true,values:can(ctx,'visualizar_valores'),create:can(ctx,'criar_cotacao'),edit:can(ctx,'editar_cotacao'),catalogs:ctx.userType==='INTERNO'&&(can(ctx,'criar_cotacao')||can(ctx,'editar_cotacao')),approve:can(ctx,'aprovar_cotacao'),cancel:can(ctx,'excluir_registro'),permanentDelete:email(ctx.user?.email)===OWNER,admin:ctx.administrator===true}}
 export function inScope(ctx,row,db){
  const company=(db.empresas||[]).find(x=>x.id===row.empresa_id);
- const keys=[row.empresa_id,row.empresa_original,company?.codigo,company?.sigla,company?.nome_exibicao].filter(Boolean).map(normalize);
+ const keys=[row.empresa_id,row.empresa_original,company?.codigo,company?.sigla,company?.nome_exibicao,...(company?.origens_historicas||[])].filter(Boolean).map(normalize);
  const companies=ctx.companies||[];
  if(!ctx.administrator&&!companies.includes('*')&&!companies.some(x=>keys.includes(normalize(x))))return false;
  if(ctx.userType==='CLIENTE'){
@@ -30,13 +31,14 @@ export function scopedData(db,ctx){
  copy.historico_alteracoes=(db.historico_alteracoes||[]).filter(x=>ids.has(x.entidade_id));
  copy.usuarios_permissoes=[];
  const companies=new Set(requests.map(x=>x.empresa_id));
- copy.empresas=(db.empresas||[]).filter(x=>ctx.administrator||(ctx.companies||[]).includes('*')||(ctx.companies||[]).some(k=>[x.id,x.nome_exibicao,x.sigla,x.codigo].some(v=>v&&normalize(v)===normalize(k)))||companies.has(x.id));
+ copy.empresas=(db.empresas||[]).filter(x=>ctx.administrator||(ctx.companies||[]).includes('*')||(ctx.companies||[]).some(k=>[x.id,x.nome_exibicao,x.sigla,x.codigo,...(x.origens_historicas||[])].some(v=>v&&normalize(v)===normalize(k)))||companies.has(x.id));
  const companyIds=new Set(copy.empresas.map(x=>x.id));
  copy.vinculos_empresa_cliente=(db.vinculos_empresa_cliente||[]).filter(x=>companyIds.has(x.empresa_id));
  let clientIds=new Set([...requests.map(x=>x.cliente_id),...copy.vinculos_empresa_cliente.map(x=>x.cliente_id)]);
  if(ctx.userType==='CLIENTE'){const key=normalize(ctx.clientKey||ctx.entityKey);clientIds=new Set((db.clientes||[]).filter(x=>[x.id,x.nome,x.codigo].some(v=>v&&normalize(v)===key)).map(x=>x.id));copy.vinculos_empresa_cliente=copy.vinculos_empresa_cliente.filter(x=>clientIds.has(x.cliente_id))}
  copy.clientes=(db.clientes||[]).filter(x=>ctx.administrator||clientIds.has(x.id));
  const visibleClients=new Set(copy.clientes.map(x=>x.id));copy.enderecos=(db.enderecos||[]).filter(x=>visibleClients.has(x.cliente_id));
+ copy.anexos=(db.anexos||[]).filter(x=>ids.has(x.solicitacao_id)||related.has(x.entidade_id)||(x.etapa==='cadastro'&&visibleClients.has(x.cliente_id||x.entidade_id)&&(!x.empresa_id||companyIds.has(x.empresa_id))));
  // Unknown top-level collections are not part of the public contract.
  const result=Object.fromEntries(['meta','configuracoes','solicitacoes_cotacao','historico_alteracoes','usuarios_permissoes',...owned,...catalogs].map(name=>[name,copy[name]??([])]));
  if(!permissions(ctx).values){result.anexos=result.anexos.filter(x=>x.tipo==='foto_carga');return redact(result)}return result;
@@ -56,6 +58,8 @@ export function mergeSave(db,incoming,ctx){
    const row=p.values?structuredClone(raw):restoreRedactions(raw,old);
    if(old&&Object.keys(old).some(key=>!Object.hasOwn(row,key)))fail('Campos históricos não podem ser removidos.');
    if(catalogs.includes(name)){
+    if(['clientes','transportadoras','empresas'].includes(name)&&!String(row.nome||row.nome_exibicao||'').trim())fail('Informe o nome do cadastro.',400);
+    if(row.cnpj!==old?.cnpj&&String(row.cnpj||'').trim()&&!validCnpj(row.cnpj))fail('CNPJ do cadastro inválido.',400);
     if(!p.admin){
      if(!p.catalogs||(old?!p.edit:!p.create)||name==='empresas')fail('Sem permissão para alterar este cadastro.');
      const companies=new Set((before.empresas||[]).map(x=>x.id));
