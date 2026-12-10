@@ -20,5 +20,8 @@
       "image/webp",
       "application/pdf"
     ]
+  },
+  "api": {
+    "url": "https://kvfjjtkwxxbvzlicwnrz.supabase.co/functions/v1/freight-api"
   }
 }

@@ -1,0 +1,64 @@
+import{VERSION,requireAccess,permissions,scopedData,mergeSave,recordInScope,validateReason,cancelRecord,deleteRecord,fail}from'./policy.mjs';
+const origins=new Set(['https://portal.livionsolutions.com.br','https://revilorasec.github.io','http://localhost:3000','http://localhost:5173']);
+export function createHandler({authenticate,repository,audit}){
+ return async req=>{
+  const origin=req.headers.get('origin'),headers={'content-type':'application/json','cache-control':'no-store','Vary':'Origin','Access-Control-Allow-Origin':origins.has(origin)?origin:'https://portal.livionsolutions.com.br','Access-Control-Allow-Headers':'authorization,content-type,if-match,x-file-name','Access-Control-Allow-Methods':'GET,POST,PUT,DELETE,OPTIONS'};
+  const out=(body,status=200)=>new Response(JSON.stringify(body),{status,headers});
+  if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
+  try{
+   const url=new URL(req.url),path=url.pathname.split('/freight-api')[1]||'/';
+   if(path==='/health'&&req.method==='GET')return out({ok:true,version:VERSION,auth:'portal-context-and-microsoft-graph',storage:'onedrive'});
+   const ctx=requireAccess(await authenticate(req)),p=permissions(ctx);
+   if(path==='/context'&&req.method==='GET')return out({permissions:p,user:ctx.user,version:VERSION});
+   const repo=repository(req),loaded=await repo.load(),db=loaded.data;
+   if(path==='/data'&&req.method==='GET')return out({data:scopedData(db,ctx),etag:loaded.etag,permissions:p,version:VERSION});
+   if(path==='/export'&&req.method==='GET'){const data=scopedData(db,ctx),rows=data.solicitacoes_cotacao.map(r=>{const proposal=data.opcoes_frete.find(x=>x.solicitacao_id===r.id&&x.escolhida),cargo=data.cargas.find(x=>x.solicitacao_id===r.id);return{ID:r.id,Empresa:r.empresa_original,Cliente:r.cliente_original,Destino:[r.cidade_destino,r.uf_destino].filter(Boolean).join(' / '),Status:r.status,Data:r.data_solicitacao,Notas:(r.notas||[]).join(', '),...(p.values?{'Frete escolhido':proposal?.valor??null,'Quantidade de peças':cargo?.quantidade_pecas??null,'Frete por peça':proposal?.valor!=null&&cargo?.quantidade_pecas>0?proposal.valor/cargo.quantidade_pecas:null}:{})}});return out({rows,version:VERSION})}
+   if(path==='/data'&&req.method==='PUT'){
+    if(!p.create&&!p.edit&&!p.admin)fail('Sem permissão para gravar.');
+    const body=await req.json();if(body.etag!==loaded.etag)fail('Conflito: atualize os dados antes de salvar.',412);
+    const merged=mergeSave(db,body.data,ctx);if(!merged.changed.length)return out({etag:loaded.etag});
+    const operation=crypto.randomUUID();await audit(ctx,'FREIGHT_SAVE_INTENT',operation,{changed:merged.changed});
+    const etag=await repo.save(merged.data,loaded.etag);await audit(ctx,'FREIGHT_SAVE_COMMITTED',operation,{changed:merged.changed,etag});return out({etag});
+   }
+   if(['/cancel','/delete'].includes(path)&&req.method==='POST'){
+    // Check identity before parsing user-supplied email or confirmation.
+    if(path==='/delete'&&!p.permanentDelete)fail('Exclusão definitiva exclusiva de Cesar Oliver.');
+    if(path==='/cancel'&&!p.cancel)fail('Sem permissão para cancelar.');
+    const body=await req.json(),id=String(body.id||''),row=recordInScope(db,ctx,id),reason=validateReason(body,id,path==='/delete'?'EXCLUIR':'CANCELAR');
+    if(body.etag!==loaded.etag)fail('Conflito: atualize os dados antes de continuar.',412);
+    const operation=crypto.randomUUID(),mutation=path==='/delete'?deleteRecord(db,ctx,id):{data:cancelRecord(db,ctx,id,reason),snapshot:{record:row}};
+    const action=path==='/delete'?'FREIGHT_DELETE':'FREIGHT_CANCEL',now=new Date().toISOString();
+    mutation.data.meta={...db.meta,atualizado_em:now,atualizado_por:ctx.user.email};
+    mutation.data.historico_alteracoes.push({id:operation,tipo:path==='/delete'?'exclusao_definitiva':'cancelamento',entidade_id:id,usuario:ctx.user.email,data:now,detalhes:{motivo:reason,operation}});
+    // Independent audit MUST succeed before any mutation of the OneDrive document.
+    await audit(ctx,action+'_INTENT',id,{operation,reason,snapshot:mutation.snapshot,expectedEtag:loaded.etag});
+    const etag=await repo.save(mutation.data,loaded.etag);
+    await audit(ctx,action+'_COMMITTED',id,{operation,reason,etag});return out({ok:true,etag,operation});
+   }
+   if(path==='/attachment'&&req.method==='GET'){
+    const data=scopedData(db,ctx),attachment=data.anexos.find(x=>x.id===url.searchParams.get('id'));
+    if(!attachment?.localizado||!attachment.caminho_vinculado)fail('Anexo não encontrado.',404);
+    const file=await repo.file(attachment.caminho_vinculado);return new Response(file.body,{headers:{...headers,'content-type':file.headers.get('content-type')||'application/octet-stream','Content-Disposition':`attachment; filename*=UTF-8''${encodeURIComponent(attachment.nome_original||'anexo')}`,'X-Content-Type-Options':'nosniff'}});
+   }
+   if(path==='/upload'&&req.method==='POST'){
+    const id=url.searchParams.get('id'),request=recordInScope(db,ctx,id);
+    if(!p.edit&&!p.create)fail('Sem permissão para enviar anexos.');
+    if(/cancelad/i.test(request.status))fail('Cotação cancelada.');
+    const stage=url.searchParams.get('stage'),type=req.headers.get('content-type')?.split(';')[0];
+    if(!['coleta','entrega','propostas'].includes(stage)||!['image/jpeg','image/png','image/webp','application/pdf'].includes(type))fail('Tipo de arquivo inválido.',400);
+    if(!p.values&&(type==='application/pdf'||stage!=='coleta'))fail('Documento contém valores restritos.');
+    const bytes=await req.arrayBuffer();if(!bytes.byteLength||bytes.byteLength>20971520)fail('Arquivo deve ter até 20 MB.',400);
+    const name=(req.headers.get('x-file-name')?decodeURIComponent(req.headers.get('x-file-name')):'anexo').replace(/[^\p{L}\p{N}._-]+/gu,'_').slice(-180),path=`Anexos/Fretes/${id}/${stage}/${crypto.randomUUID()}_${name}`;
+    await repo.upload(path,bytes,type);return out({path});
+   }
+   // Client rollback cleanup is limited to unlinked uploads inside its request scope.
+   if(path==='/upload'&&req.method==='DELETE'){
+    if(!p.edit&&!p.create)fail('Sem permissão.');const body=await req.json(),match=/^Anexos\/Fretes\/([^/]+)\/(coleta|entrega|propostas)\/[^/]+$/.exec(body.path||'');
+    if(!match)fail('Caminho inválido.');recordInScope(db,ctx,match[1]);
+    if((db.anexos||[]).some(x=>x.caminho_vinculado===body.path))fail('Anexo vinculado não pode ser removido.',409);
+    await repo.remove(body.path);return out({ok:true});
+   }
+   return out({error:'Rota não encontrada.'},404);
+  }catch(error){const status=error.status||500;console.error('freight-api',status,error.message);return out({error:status===500?'Não foi possível concluir. Atualize os dados antes de tentar novamente.':error.message},status)}
+ };
+}

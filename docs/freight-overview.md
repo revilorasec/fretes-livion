@@ -1,0 +1,44 @@
+# Cotação de Fretes · versão 1.4.0
+
+Repaginada limitada ao aplicativo independente `fretes-livion`. Referências: `expense-overview.css`, `expense-overview-ui.js` e `docs/expense-overview.md` do Portal Livion. Não adiciona dependências, tabelas ou migração do banco operacional.
+
+## Interface e regras reaproveitadas
+
+Menu claro, superfícies flat, tipografia Segoe UI, azul e cores foscas da referência. Dashboard com indicadores clicáveis, movimentações recentes e alertas textuais. Histórico com filtros independentes de busca, situação, empresa, datas e alerta; CSV utiliza dados reautorizados pela API e o recorte da tela. Desktop de 1440 px e celular de 390 px, com tabelas adaptadas e menu horizontal no celular.
+
+Preserva cadastros, vínculos empresa/cliente/destino, propostas, seleção justificada de proposta, cálculo de datas, fluxo de cotação, coleta, entrega, fotos, PDFs e indicadores operacionais existentes. Os indicadores operacionais continuam aplicando os critérios do fluxo v1.3.0; os alertas visuais também consideram o histórico. As cores históricas não são regravadas: vermelho para problema/extravio/atraso, laranja para atenção/SEFAZ/pendência, cinza escuro para não fechado ou cancelado, verde para entregue e azul para andamento. Todos têm texto correspondente.
+
+Frete por peça = valor da proposta escolhida ÷ quantidade de peças. Quantidade ausente ou zero produz “—”, sem inventar valor. Os indicadores de frete por kg, por volume e percentual sobre notas permanecem. O servidor recalcula os indicadores dos registros alterados.
+
+## API e autorização
+
+`api/index.ts` é a entrada da Edge Function `freight-api`. `runtime.mjs` consulta a API existente `portal-api/context`, que valida a sessão Microsoft e as permissões atuais; consulta também `/me` no Microsoft Graph para obter a identidade autenticada. Não utiliza email ou permissões enviados pelo navegador. PIN não concede acesso ao armazenamento Microsoft.
+
+Leitura, gravação, anexos e exportação do aplicativo passam pela API. Ela verifica acesso a `fretes`, empresas autorizadas, recorte de cliente quando existente e as ações `fretes.visualizar_valores`, `criar_cotacao`, `editar_cotacao`, `aprovar_cotacao` e `excluir_registro`. Usuário sem valores recebe campos monetários redigidos, sem documentos financeiros nem valores em CSV. Campos financeiros redigidos são preservados na gravação de outros dados. As atualizações preservam registros fora do recorte, IDs e campos históricos. O servidor rejeita remoções por PUT, transferências de vínculos, cancelamento sem fluxo próprio, aprovação não autorizada e múltiplas propostas escolhidas.
+
+Cadastros de clientes/destinos/transportadoras seguem as ações de criação e edição. Empresas exigem administrador por definirem o escopo de autorização. Alterações de clientes compartilhados com empresas fora do escopo exigem administrador. Não há atualmente usuários parceiros autorizados a Fretes no portal; o esquema legado não define vínculo parceiro/transportadora para leitura segura, portanto esse caso retorna escopo vazio até existir vínculo explícito.
+
+O banco continua no OneDrive, na pasta corporativa configurada. A API usa o token delegado Microsoft existente. Gravações preservam backup diário sem substituição, inclusive sob conflito, e utilizam eTag/If-Match. Anexos são obtidos por ID autorizado e transmitidos pela API, sem devolver URLs públicas temporárias do Graph. Envio mantém o limite de 20 MB e suporte a upload em partes. A limpeza de upload exige escopo e ausência de vínculo no banco.
+
+**Limite de segurança do armazenamento:** esta implementação controla as rotas do aplicativo. Não revoga permissões já concedidas diretamente à pasta no Microsoft 365. Quem tem acesso direto ao OneDrive pode operar os arquivos fora do app; impedir isso exige revisar as permissões da pasta e adotar uma identidade de serviço com acesso exclusivo, o que não foi feito nesta repaginada.
+
+## Cancelamento e exclusão
+
+Cancelamento utiliza `fretes.excluir_registro`, exige motivo e confirmação digitada, mantém cotação, propostas, anexos e vínculos, registra autor/data/motivo e encerra os estados operacionais de coleta/entrega. Registros cancelados não aceitam edição comum.
+
+Exclusão definitiva na API é exclusiva da identidade Microsoft normalizada `cesar.oliver@livionsolutions.com.br`; ser administrador ou ter `*` não concede essa capacidade a outra conta. Exige justificativa de 5 a 2.000 caracteres, confirmação `EXCLUIR <ID>` e eTag atual. Bloqueia dados de pagamentos/financeiro e referências externas identificadas no documento operacional. A regra não consulta sistemas financeiros externos sem vínculo no documento, pois não existe integração definida com eles neste módulo.
+
+São removidos a cotação e seus registros operacionais dependentes. Arquivos físicos, backups e o histórico de auditoria permanecem. Uma fotografia dos registros removidos e a justificativa são registradas antes da gravação em `access_audit`, tabela independente já existente no portal; após a gravação, outro evento confirma a conclusão. Falha da auditoria prévia interrompe a operação. OneDrive e Postgres não compartilham uma transação: uma falha após a gravação pode deixar apenas o evento de intenção, com a fotografia e o identificador da operação para reconciliação. O cliente deve recarregar antes de tentar novamente; eTag impede repetição sobre uma revisão antiga.
+
+## Verificação
+
+- `node --test tests/security.test.mjs tests/graph-store.test.mjs`: 25 testes com dados fictícios, handlers reais e Microsoft Graph/armazenamento/auditoria simulados. Inclui perfis, APIs diretas, exportação, identidade falsificada no corpo da requisição, administrador bloqueado, confirmação, justificativa, financeiro, vínculos, auditoria indisponível, criação de rascunho, preservação de campos e registros, concorrência, backup e uploads.
+- `node tests/browser.mjs`: Chrome headless em perfil temporário Windows, desktop 1440 px e celular 390 px, interface real conectada a handler local com dados fictícios. Dashboard, histórico, filtros, CSV, cálculo por peça, detalhes, formulário novo, confirmação e permissões de proprietário/outro administrador/consulta, sem transbordamento horizontal da página ou erros JavaScript. A navegação não grava dados; as exclusões fictícias são verificadas nos testes da API.
+- Não foram executados cancelamentos, exclusões, pagamentos, uploads ou alterações em dados reais para testar.
+- A verificação autenticada real depende de sessão Microsoft disponível e acesso delegado ao OneDrive. Os testes simulados não comprovam login de produção por múltiplos perfis nem gravação real no Graph.
+
+O endpoint público `/health` informa versão e modo. Rotas operacionais rejeitam requisições sem uma sessão Microsoft validada pelo portal.
+
+## Publicação
+
+Frontend publicado pela branch `main` de `revilorasec/fretes-livion`. Backend publicado como `freight-api` no projeto Supabase do Portal Livion, com autenticação própria no corpo da função (verificação JWT do gateway desativada para aceitar tokens Microsoft). Requer apenas as variáveis de ambiente padrão `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY`, disponíveis no runtime. Não publicar arquivos operacionais, backups, anexos, tokens, segredos ou perfis de navegador no GitHub.
