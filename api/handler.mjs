@@ -1,5 +1,6 @@
 import{VERSION,requireAccess,permissions,scopedData,mergeSave,recordInScope,validateReason,cancelRecord,deleteRecord,fail}from'./policy.mjs';
 import{requireImporter,buildImport}from'./excel-import.mjs';
+import{registerFromHistory,deleteCatalog,registerRomaneio}from'./catalog.mjs';
 const origins=new Set(['https://portal.livionsolutions.com.br','https://revilorasec.github.io','http://localhost:3000','http://localhost:5173']);
 export function createHandler({authenticate,repository,audit}){
  return async req=>{
@@ -12,6 +13,20 @@ export function createHandler({authenticate,repository,audit}){
    const ctx=requireAccess(await authenticate(req)),p=permissions(ctx);
    if(path==='/context'&&req.method==='GET')return out({permissions:p,user:ctx.user,version:VERSION});
    const repo=repository(req),loaded=await repo.load(),db=loaded.data;
+   if(path==='/catalog/romaneio'&&req.method==='POST'){
+    if(!p.catalogs&&!p.admin)fail('Sem permissão para cadastrar clientes e destinos.');const form=await req.formData(),file=form.get('file');let body;try{body=JSON.parse(String(form.get('data')||''))}catch{fail('Dados de romaneio inválidos.',400)}if(body.etag!==loaded.etag)fail('O banco mudou. Atualize antes de cadastrar.',412);
+    if(!file||typeof file.arrayBuffer!=='function'||!String(file.name).toLowerCase().endsWith('.xlsx')||file.size<4||file.size>20971520)fail('Anexe um romaneio .xlsx de até 20 MB.',400);const bytes=await file.arrayBuffer(),signature=new Uint8Array(bytes,0,4);if(signature[0]!==80||signature[1]!==75||signature[2]!==3||signature[3]!==4)fail('Arquivo XLSX inválido.',400);
+    const sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join(''),safe=String(file.name).replace(/[^\p{L}\p{N}._-]+/gu,'_').slice(-160),path='Anexos/Cadastros/romaneios/'+crypto.randomUUID()+'_'+safe,type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',plan=await registerRomaneio(db,ctx,body,{name:file.name,path,sha256,size:file.size,type}),operation=crypto.randomUUID(),now=new Date().toISOString();let uploaded=false,saved=false;
+    try{await audit(ctx,'FREIGHT_ROMANEIO_REGISTER_INTENT',operation,{companyId:plan.companyId,clientId:plan.clientId,addressId:plan.addressId,sha256,fields:plan.fields});if(!plan.reused){await repo.upload(path,bytes,type);uploaded=true}plan.data.meta={...db.meta,atualizado_em:now,atualizado_por:ctx.user.email};plan.data.historico_alteracoes.push({id:operation,tipo:'cadastro_por_romaneio',entidade_id:plan.clientId,usuario:ctx.user.email,data:now,detalhes:{endereco_id:plan.addressId,arquivo_sha256:sha256}});const etag=await repo.save(plan.data,loaded.etag);saved=true;await audit(ctx,'FREIGHT_ROMANEIO_REGISTER_COMMITTED',operation,{clientId:plan.clientId,addressId:plan.addressId,attachmentId:plan.attachment.id,sha256,etag});return out({ok:true,etag,clientId:plan.clientId,addressId:plan.addressId,companyId:plan.companyId,fields:plan.fields,attachmentId:plan.attachment.id,reused:plan.reused})}catch(error){if(uploaded&&!saved)try{await repo.remove(path)}catch{}throw error}
+   }
+   if(path==='/catalog/sync'&&req.method==='POST'){
+    if(!p.admin)fail('Somente administrador pode cadastrar a partir do histórico.');const body=await req.json();if(body.etag!==loaded.etag)fail('O banco mudou. Atualize os cadastros antes de continuar.',412);
+    const plan=await registerFromHistory(db,ctx);if(!plan.report.changed)return out({ok:true,etag:loaded.etag,report:plan.report});
+    const operation=crypto.randomUUID(),now=new Date().toISOString();await audit(ctx,'FREIGHT_CATALOG_SYNC_INTENT',operation,plan.report);plan.data.meta={...db.meta,atualizado_em:now,atualizado_por:ctx.user.email};plan.data.historico_alteracoes.push({id:operation,tipo:'cadastros_historico',entidade_id:'cadastros',usuario:ctx.user.email,data:now,detalhes:plan.report});const etag=await repo.save(plan.data,loaded.etag);await audit(ctx,'FREIGHT_CATALOG_SYNC_COMMITTED',operation,{report:plan.report,etag});return out({ok:true,etag,report:plan.report});
+   }
+   if(path==='/catalog/delete'&&req.method==='POST'){
+    if(!p.permanentDelete)fail('Exclusão definitiva exclusiva de Cesar Oliver.');const body=await req.json();if(body.etag!==loaded.etag)fail('O cadastro mudou. Atualize antes de excluir.',412);const plan=deleteCatalog(db,ctx,body),operation=crypto.randomUUID(),now=new Date().toISOString();await audit(ctx,'FREIGHT_CATALOG_DELETE_INTENT',body.id,{operation,type:body.type,reason:plan.reason,snapshot:plan.snapshot});plan.data.meta={...db.meta,atualizado_em:now,atualizado_por:ctx.user.email};plan.data.historico_alteracoes.push({id:operation,tipo:'cadastro_excluido',entidade_id:body.id,usuario:ctx.user.email,data:now,detalhes:{tipo:body.type,motivo:plan.reason}});const etag=await repo.save(plan.data,loaded.etag);await audit(ctx,'FREIGHT_CATALOG_DELETE_COMMITTED',body.id,{operation,type:body.type,reason:plan.reason,etag});return out({ok:true,etag});
+   }
    if(path==='/import/backup'&&req.method==='GET'){requireImporter(ctx);return new Response(JSON.stringify(db,null,2),{headers:{...headers,'Content-Disposition':'attachment; filename="fretes-backup-antes-importacao.json"'}})}
    if(['/import/preview','/import/apply'].includes(path)&&req.method==='POST'){
     requireImporter(ctx);const text=await req.text();if(text.length>15000000)fail('Arquivo de importação excede o limite.',400);let body;try{body=JSON.parse(text)}catch{fail('JSON de importação inválido.',400)}

@@ -1,4 +1,18 @@
-# Cotação de Fretes · versão 1.4.0
+# Cotação de Fretes · versão 1.5.0
+
+## Atualização 1.5.0: cadastros, CNPJ e romaneio
+
+O menu Cadastros reúne Clientes, Transportadoras e Empresas, com busca, criação, edição e inativação. Clientes têm destinos e respectivos CNPJs. A atualização administrativa pelo histórico completa cadastros e vínculos de forma aditiva e idempotente; não inventa CNPJs nem altera valores de frete/carga. Os códigos de empresa previamente importados são aliases confiáveis de autorização, sem aceitar aliases enviados pela requisição.
+
+Na nova cotação, informar um CNPJ válido preenche cliente, UF, cidade e endereço quando existe um único destino permitido para a empresa. Havendo mais de um, o usuário escolhe. Alterar o CNPJ limpa seleções anteriores. A busca utiliza o cadastro interno; não consulta serviços públicos externos.
+
+O cadastro por romaneio lê XLSX de até 20 MB, nas abas Pesagem/Romaneio do modelo. Extrai somente CNPJ de destino, endereço para transporte e etiquetas (prioritário), nome do cliente, UF, cidade, valor da NF e peso total. Usa valores salvos no Excel, sem executar fórmulas, macros, links ou instruções do documento. Campos ausentes exigem revisão manual. CNPJ numérico preserva zeros iniciais. O usuário confere os sete campos e a empresa antes de gravar. O leitor utiliza APIs nativas do navegador, sem dependência externa.
+
+A API valida sessão, permissão, empresa, sete campos e eTag. Reaproveita cliente/destino compatíveis, arquiva o XLSX no OneDrive e audita a operação. O arquivo fica acessível no cadastro apenas ao escopo autorizado e com permissão de valores. Falha antes da gravação limpa apenas o upload recém-criado. Dentro da cotação, também preenche valor das notas e peso do rascunho; não cria uma cotação automaticamente.
+
+Excluir cadastro exige a mesma identidade exclusiva do proprietário, justificativa, confirmação explícita e auditoria independente. Cadastros usados por cotações, propostas, documentos, pagamentos ou outros vínculos impeditivos são bloqueados; a opção Inativar preserva o histórico. Empresas continuam restritas ao administrador.
+
+Verificação: 44 testes Node com dados fictícios e handlers reais (armazenamento/autenticação simulados), além do navegador em 1440/390 px para CNPJ, cadastros, permissões e um cadastro fictício via XLSX, upload e preenchimento do rascunho. O arquivo de referência fornecido pelo usuário foi lido no navegador e os sete campos foram comparados com leitura tipada independente; esse teste não cadastrou nem enviou o arquivo real. Não foram executadas exclusões reais para teste. Login e gravação em produção por outros perfis não foram verificados.
 
 ## Atualização 1.4.1: substituição por Excel
 
