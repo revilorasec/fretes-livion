@@ -1,5 +1,5 @@
 export const OWNER='cesar.oliver@livionsolutions.com.br';
-export const VERSION='1.4.0';
+export const VERSION='1.4.1';
 export const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 export const email=value=>String(value||'').trim().toLowerCase();
 export function fail(message,status=403){throw Object.assign(new Error(message),{status})}
@@ -102,7 +102,7 @@ export function recordInScope(db,ctx,id){const row=(db.solicitacoes_cotacao||[])
 export function validateReason(body,id,verb){const reason=String(body.reason||'').trim();if(reason.length<5||reason.length>2000)fail('Informe uma justificativa de 5 a 2.000 caracteres.',400);if(body.confirmation!==`${verb} ${id}`)fail('Confirmação explícita inválida.',400);return reason}
 export function financialBlock(value){if(!value||typeof value!=='object')return false;return Object.entries(value).some(([k,v])=>/pagamento|pagamentos|payment|financeiro|fatura|contas_pagar|conta_pagar|reembolso|^(pago|paga|paid|quitado|quitada|liquidado|liquidada)$/i.test(k)&&v!==null&&v!==false&&v!==''&&!(Array.isArray(v)&&!v.length)||/^(pago|paga|paid|quitado|quitada|liquidado|liquidada|reembolsado)$/.test(normalize(v))||financialBlock(v))}
 export function cancelRecord(db,ctx,id,reason){if(!permissions(ctx).cancel)fail('Sem permissão para cancelar.');const row=recordInScope(db,ctx,id),records=[row,...owned.flatMap(name=>(db[name]||[]).filter(x=>x.solicitacao_id===id))];if(financialBlock(records))fail('Registro possui bloqueio financeiro.',409);const result=structuredClone(db),r=result.solicitacoes_cotacao.find(x=>x.id===id);r.status='Cancelado';r.cancelamento={motivo:reason,usuario:ctx.user.email,data:new Date().toISOString()};for(const name of ['coletas','entregas'])for(const child of result[name]||[])if(child.solicitacao_id===id)child.status='cancelada';return result}
-export function deleteRecord(db,ctx,id){
+export function deleteRecord(db,ctx,id,options={}){
  if(email(ctx.user?.email)!==OWNER)fail('Exclusão definitiva exclusiva de Cesar Oliver.');recordInScope(db,ctx,id);
  const related=new Set([id]);let changed=true;while(changed){changed=false;for(const name of owned)for(const row of db[name]||[])if(related.has(row.solicitacao_id)||related.has(row.entidade_id)||related.has(row.carga_id)){if(!related.has(row.id)){related.add(row.id);changed=true}}}
  const snapshot={solicitacoes_cotacao:(db.solicitacoes_cotacao||[]).filter(x=>x.id===id)};
@@ -112,6 +112,7 @@ export function deleteRecord(db,ctx,id){
   if(['solicitacoes_cotacao','historico_alteracoes',...owned].includes(name)||!Array.isArray(rows))continue;
   if(rows.some(x=>JSON.stringify(x).match(/"[^"]+"/g)?.some(v=>related.has(v.slice(1,-1)))))fail('Registro possui vínculos externos; exclusão bloqueada.',409);
  }
+ if(options.validateOnly)return{snapshot,relatedIds:[...related]};
  const result=structuredClone(db);result.solicitacoes_cotacao=result.solicitacoes_cotacao.filter(x=>x.id!==id);for(const name of owned)result[name]=(result[name]||[]).filter(x=>!related.has(x.id));
  // Existing audit history and physical attachments are deliberately retained.
  return{data:result,snapshot};

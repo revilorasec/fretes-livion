@@ -19,6 +19,7 @@ export class GraphStore{
   if(existing.status===404){const r=await this.fetcher(backup+'/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{authorization:'Bearer '+this.token,'content-type':'application/json','If-None-Match':'*'},body:this.raw||JSON.stringify(this.original)});if(!r.ok&&![409,412].includes(r.status))fail('Backup obrigatório não pôde ser preservado.',502)}else if(!existing.ok)fail('Não foi possível verificar o backup obrigatório.',502);
   const saved=await(await this.req(this.path('Dados/dados.json')+'/content',{method:'PUT',headers:{'content-type':'application/json','If-Match':etag},body:JSON.stringify(data,null,2)})).json();return saved.eTag;
  }
+ async backup(path){if(!path.startsWith('Backups/antes_importacao_excel_')||!this.raw)fail('Snapshot de importação inválido.',400);await this.folder('Backups');await this.req(this.path(path)+'/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{'content-type':'application/json','If-None-Match':'*'},body:this.raw});return path}
  async upload(path,bytes,type){await this.folder(path.split('/').slice(0,-1).join('/'));
   if(bytes.byteLength<3800000){await this.req(this.path(path)+'/content?@microsoft.graph.conflictBehavior=fail',{method:'PUT',headers:{'content-type':type,'If-None-Match':'*'},body:bytes});return}
   const session=await(await this.req(this.path(path)+'/createUploadSession',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({item:{'@microsoft.graph.conflictBehavior':'fail'}})})).json();

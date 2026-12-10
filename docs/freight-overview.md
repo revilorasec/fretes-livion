@@ -1,5 +1,15 @@
 # Cotação de Fretes · versão 1.4.0
 
+## Atualização 1.4.1: substituição por Excel
+
+A área administrativa de Importação e migração permite conferir e aplicar um pacote JSON gerado por leitura tipada do Excel original, sem alterá-lo. A operação é exclusiva de Cesar Oliver autenticado no Microsoft Graph e com perfil administrador. Modos: `merge` preserva lançamentos fora da fonte; `replace` deixa exatamente os IDs da fonte e remove os demais registros operacionais, conforme a confirmação digitada `SUBSTITUIR <quantidade>`.
+
+A prévia informa inclusões, atualizações, remoções, preservação de anexos, datas não convertidas e linhas com bloco final deslocado. A confirmação vincula fonte, digest e eTag; concorrência exige nova prévia. Campos, cores e referências originais ficam no legado. O bloco final deslocado é reconhecido somente quando o separador DADOS NOTA contém número e a última coluna está vazia. Valor por peça é recalculado como frete escolhido dividido por peças, com denominador ausente/zero indefinido. Referências de arquivo importadas não são declaradas disponíveis sem localização física.
+
+Antes de qualquer substituição é obrigatório um snapshot integral e imutável em `Backups/antes_importacao_excel_*`, além do backup diário. Auditoria independente registra fonte, digest, registros removidos, caminho do backup e confirmação da aplicação. Pagamentos, cancelamentos existentes e vínculos externos impeditivos bloqueiam a aplicação; não são contornados. Arquivos físicos e auditoria permanecem. A função de download do banco é exclusiva da mesma identidade administrativa. O Excel, o pacote com dados e os backups não são publicados no repositório.
+
+Verificação adicional: seis testes fictícios de substituição exata, preservação de anexos, mapeamento, datas Excel, bloqueio de outros administradores, integridade/financeiro, concorrência, confirmação, ordem de backup/auditoria/gravação e falha de backup. Total: 31 testes automatizados.
+
 Repaginada limitada ao aplicativo independente `fretes-livion`. Referências: `expense-overview.css`, `expense-overview-ui.js` e `docs/expense-overview.md` do Portal Livion. Não adiciona dependências, tabelas ou migração do banco operacional.
 
 ## Interface e regras reaproveitadas
