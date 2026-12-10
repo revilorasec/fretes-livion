@@ -1,4 +1,5 @@
 import{VERSION,requireAccess,permissions,scopedData,mergeSave,recordInScope,validateReason,cancelRecord,deleteRecord,fail}from'./policy.mjs';
+import{requireImporter,buildImport}from'./excel-import.mjs';
 const origins=new Set(['https://portal.livionsolutions.com.br','https://revilorasec.github.io','http://localhost:3000','http://localhost:5173']);
 export function createHandler({authenticate,repository,audit}){
  return async req=>{
@@ -11,6 +12,23 @@ export function createHandler({authenticate,repository,audit}){
    const ctx=requireAccess(await authenticate(req)),p=permissions(ctx);
    if(path==='/context'&&req.method==='GET')return out({permissions:p,user:ctx.user,version:VERSION});
    const repo=repository(req),loaded=await repo.load(),db=loaded.data;
+   if(path==='/import/backup'&&req.method==='GET'){requireImporter(ctx);return new Response(JSON.stringify(db,null,2),{headers:{...headers,'Content-Disposition':'attachment; filename="fretes-backup-antes-importacao.json"'}})}
+   if(['/import/preview','/import/apply'].includes(path)&&req.method==='POST'){
+    requireImporter(ctx);const text=await req.text();if(text.length>15000000)fail('Arquivo de importação excede o limite.',400);let body;try{body=JSON.parse(text)}catch{fail('JSON de importação inválido.',400)}
+    if(path==='/import/apply'&&body.etag!==loaded.etag)fail('O banco mudou após a prévia. Execute a conferência novamente.',412);
+    const plan=await buildImport(db,body.source,ctx);
+    if(path==='/import/preview')return out({etag:loaded.etag,report:plan.report});
+    if(body.confirmation!==(plan.report.mode==='replace'?'SUBSTITUIR ':'ATUALIZAR ')+plan.report.sourceRecords||body.sourceDigest!==plan.report.sourceDigest)fail('Confirmação ou arquivo divergente da prévia.',400);
+    if(plan.report.protectedRecords.length)fail('Há registros com cancelamento ou bloqueio financeiro. Revise a prévia antes da importação.',409);
+    const operation=crypto.randomUUID(),now=new Date().toISOString(),backupPath='Backups/antes_importacao_excel_'+now.replace(/[^0-9TZ]/g,'')+'_'+operation+'.json';
+    if(typeof repo.backup!=='function')fail('Backup de importação indisponível.',503);
+    // A complete, immutable snapshot is mandatory, in addition to the normal daily backup.
+    await repo.backup(backupPath);
+    await audit(ctx,'FREIGHT_EXCEL_IMPORT_INTENT',operation,{source:body.source.source,report:plan.report,backupPath,etag:loaded.etag});
+    plan.data.meta={...plan.data.meta,atualizado_em:now,atualizado_por:ctx.user.email,ultima_importacao_excel:{source:body.source.source,operation,backupPath,aplicada_em:now}};
+    plan.data.historico_alteracoes.push(...plan.report.changedIds.map(id=>({id:crypto.randomUUID(),tipo:'atualizacao_excel',entidade_id:id,usuario:ctx.user.email,data:now,detalhes:{operation,fonte_sha256:body.source.source.sha256,backupPath}})));
+    const etag=await repo.save(plan.data,loaded.etag);await audit(ctx,'FREIGHT_EXCEL_IMPORT_COMMITTED',operation,{report:plan.report,etag,backupPath});return out({ok:true,etag,operation,backupPath,report:plan.report});
+   }
    if(path==='/data'&&req.method==='GET')return out({data:scopedData(db,ctx),etag:loaded.etag,permissions:p,version:VERSION});
    if(path==='/export'&&req.method==='GET'){const data=scopedData(db,ctx),rows=data.solicitacoes_cotacao.map(r=>{const proposal=data.opcoes_frete.find(x=>x.solicitacao_id===r.id&&x.escolhida),cargo=data.cargas.find(x=>x.solicitacao_id===r.id);return{ID:r.id,Empresa:r.empresa_original,Cliente:r.cliente_original,Destino:[r.cidade_destino,r.uf_destino].filter(Boolean).join(' / '),Status:r.status,Data:r.data_solicitacao,Notas:(r.notas||[]).join(', '),...(p.values?{'Frete escolhido':proposal?.valor??null,'Quantidade de peças':cargo?.quantidade_pecas??null,'Frete por peça':proposal?.valor!=null&&cargo?.quantidade_pecas>0?proposal.valor/cargo.quantidade_pecas:null}:{})}});return out({rows,version:VERSION})}
    if(path==='/data'&&req.method==='PUT'){
