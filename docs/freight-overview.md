@@ -1,4 +1,8 @@
-# Cotação de Fretes · versão 1.5.0
+# Cotação de Fretes · versão 1.5.1
+
+## Atualização 1.5.1: ações no topo e cores
+
+O botão Anexar romaneio Excel fica no início da nova cotação, antes das etapas e dos campos. Uma faixa amarela explica o preenchimento. Ações principais usam laranja escuro com texto branco; ações secundárias usam amarelo com texto escuro. Bordas e textos têm contraste mais forte. Exclusões e alertas preservam sua semântica. O fluxo, a API e os dados não mudaram. Conferência no navegador isolado em desktop e celular, reaproveitando os testes do fluxo de romaneio.
 
 ## Atualização 1.5.0: cadastros, CNPJ e romaneio
 

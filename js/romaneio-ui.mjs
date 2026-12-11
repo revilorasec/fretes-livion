@@ -1,4 +1,4 @@
-import{readRomaneioXlsx}from'./romaneio-reader.mjs?v=1.5.0';
+import{readRomaneioXlsx}from'./romaneio-reader.mjs?v=1.5.1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function openRomaneio({modal,db,repo,getEtag,reload,toast,companyId,onSaved,fillQuote=false}){
  modal.body.innerHTML=`<h2>Cadastrar cliente e destino por romaneio</h2><p>Selecione o Excel. Confira os sete campos antes de cadastrar. Será usado o endereço para transporte e etiquetas.</p><label>Romaneio Excel (.xlsx)<input id="romaneioFile" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"></label><p id="romaneioReadStatus" aria-live="polite"></p><div id="romaneioReview"></div>`;modal.show();let file=null,parsed=null;

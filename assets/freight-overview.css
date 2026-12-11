@@ -1,5 +1,5 @@
 /* Same Livion tokens as expense-overview.css, scoped to this application. */
-body.freight-app{--nav:#21486b;--nav2:#edf1f3;--bg:#f3f5f6;--ink:#243747;--mut:#657582;--line:#dfe5e8;--pri:#21486b;--pri2:#365c7c;--blue:#365c7c;--warn:#926f38;--bad:#a55252;--ok:#4c7664;--r:12px;--shadow:none;font:14px/1.5 'Segoe UI',Arial,sans-serif}
+body.freight-app{--nav:#21486b;--nav2:#edf1f3;--bg:#f3f5f6;--ink:#20313d;--mut:#536674;--line:#ccd5dc;--pri:#ac4c0a;--pri2:#8f3b05;--blue:#365c7c;--warn:#926f38;--bad:#a55252;--ok:#4c7664;--r:12px;--shadow:none;font:14px/1.5 'Segoe UI',Arial,sans-serif}
 .freight-app .shell{grid-template-columns:216px minmax(0,1fr);grid-template-rows:auto 1fr}
 .freight-app aside{background:#edf1f3;color:var(--ink);border-right:1px solid var(--line);padding:26px 14px}
 .freight-app .brand{color:var(--ink);padding:0 10px 26px;gap:10px}.freight-app .brand b{font-size:15px;font-weight:600}.freight-app .brand small,.freight-app .user small{color:var(--mut)}.freight-app .brand img{width:34px;height:34px}
@@ -22,3 +22,17 @@ body.freight-app{--nav:#21486b;--nav2:#edf1f3;--bg:#f3f5f6;--ink:#243747;--mut:#
 .freight-app .nav-catalogs{min-width:150px}.freight-app .nav-catalogs summary{padding:11px 12px;border-radius:8px;color:var(--mut);cursor:pointer;font-weight:600}.freight-app .nav-catalogs[open] summary{background:#e3eaee;color:var(--nav)}.freight-app .nav-submenu{display:grid;margin:5px 0 7px 18px;border-left:1px solid #cad6de;padding-left:7px;gap:2px}.freight-app .nav-submenu button{font-size:12px;padding:8px 10px}.freight-app .catalog-tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}.freight-app .catalog-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.freight-app .catalog-card{display:grid;gap:12px;text-align:left;color:var(--ink);cursor:pointer}.freight-app .catalog-card strong{font-size:30px;font-weight:600}.freight-app .catalog-card span{font-size:12px;color:var(--mut)}.freight-app .catalog-search{margin:4px 0 16px;max-width:540px}.freight-app #romaneioRegisterForm small{font-size:10px;color:var(--mut);font-weight:400}.freight-app #romaneioReadStatus{font-size:12px;color:var(--mut)}
 @media(max-width:760px){.freight-app .nav-catalogs{flex-shrink:0;min-width:0}.freight-app .nav-catalogs summary{font-size:12px;white-space:nowrap;padding:9px 10px;min-height:40px}.freight-app .nav-submenu{display:flex;margin:3px 0;padding:0;border:0}.freight-app .catalog-grid{grid-template-columns:1fr}.freight-app .catalog-tabs button{flex:1}.freight-app .section-heading .toolbar{width:100%;margin:0}.freight-app .section-heading .toolbar button{flex:1}}
 @media print{.freight-app aside,.freight-app header,.freight-app .filter-bar,.freight-app .record-actions{display:none!important}.freight-app .shell{display:block}.freight-app main{padding:0}}
+
+/* 1.5.1: prominent import action and stronger warm action colors. */
+.freight-app .primary{background:var(--pri);color:#fff;border:1px solid var(--pri)}
+.freight-app .primary:hover{background:var(--pri2);border-color:var(--pri2)}
+.freight-app .secondary{background:#f4cb59;color:#49340d;border:1px solid #d4a938}
+.freight-app .secondary:hover{background:#e9bb41;border-color:#bf9222}
+.freight-app .ghost{background:#e8edf0;color:#354e60}
+.freight-app button:focus-visible,.freight-app summary:focus-visible{outline-color:#a6530e}
+.freight-app .quote-import-bar{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:20px;background:#fff5dc;border:1px solid #d7b568;border-left:4px solid #ac4c0a;border-radius:10px}
+.freight-app .quote-import-bar h2{font-size:18px;color:#49340d;margin:0 0 4px}
+.freight-app .quote-import-bar p{font-size:13px;color:#66532b;margin:0}
+.freight-app .quote-import-bar button{flex-shrink:0;min-height:46px}
+.freight-app .wizard-progress button.active,.freight-app .wizard-progress button:hover{background:#f4cb59;color:#49340d;border-color:#d4a938}
+@media(max-width:760px){.freight-app .quote-import-bar{align-items:stretch;flex-direction:column;padding:16px;gap:12px}.freight-app .quote-import-bar button{width:100%}}
