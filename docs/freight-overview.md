@@ -1,4 +1,18 @@
-# Cotação de Fretes · versão 1.5.1
+# Cotação de Fretes · versão 1.6.0
+
+## Atualização 1.6.0: carga, celular e exclusão simples
+
+O romaneio agora preenche dez campos revisados: os sete campos iniciais, Volumes, Total peças e Observações da carga. As observações vêm somente do bloco 3. REGRAS / OBSERVAÇÕES DE AGENDAMENTO, respeitando os limites das células mescladas; os contatos e instruções de email à direita ficam fora. Bloco vazio produz observação vazia. Volumes e peças são inteiros não negativos, opcionais em modelos antigos; valores inválidos exigem revisão. Não há execução de fórmulas ou instruções do documento.
+
+As fotos iniciais e adicionais têm botões Tirar foto e Escolher da galeria. A câmera solicita captura traseira por `capture=environment`, uma imagem por vez, acumulando as fotos; galeria aceita múltiplas. Há prévia, contagem e remoção antes de salvar, até quatro iniciais e as demais em adicionais. Mantêm-se JPG/PNG/WebP e 20 MB por arquivo. Inputs têm fonte de 16 px no celular, alvos de toque de pelo menos 44 px e área segura inferior. A abertura efetiva da câmera depende do navegador e sistema do celular; não foi testada em aparelho físico.
+
+A transportadora é pesquisável por nome e o seletor mostra somente nomes. A modalidade da proposta herda a modalidade única da etapa 2. Cobertura ausente no cadastro é informada sem exigir justificativa; incompatibilidade explícita de UF/modalidade continua exigindo motivo, com aviso separado do nome.
+
+Por solicitação posterior do usuário, a regra de exclusão foi alterada: somente Cesar Oliver e Marcelo Vilela, identificados pelos emails Microsoft autenticados e normalizados `cesar.oliver@livionsolutions.com.br` e `marcelo.vilela@livionsolutions.com.br`, com acesso interno ao app, podem excluir. Outro administrador continua bloqueado no servidor. Uma confirmação Sim, excluir envia `confirmed:true` junto ao ID, tipo e eTag; não se exige justificativa nem digitação do ID. Isso vale para cotações, cadastros, destinos, propostas e anexos deste aplicativo, sem ampliar permissões de outros módulos do portal. Auditoria independente e backup continuam obrigatórios; nenhuma exclusão real foi feita para teste.
+
+Cadastros sem uso podem ser removidos. Quando há referências históricas, o cadastro é marcado como excluído/inativo e desaparece das listas e novas operações, preservando os IDs e dados das cotações anteriores. PUT comum não pode alterar os marcadores de exclusão nem reativar registros excluídos. A exclusão de uma proposta escolhida limpa seleção, indicadores e estados pendentes; se já existe coleta realizada, exige retirar a cotação completa. Anexos removidos da operação deixam de ser acessíveis pela API, mas arquivos físicos e auditoria permanecem. Bloqueios financeiros existentes não foram removidos.
+
+Verificação: 51 testes Node com dados fictícios; navegador isolado em 320/390/768/1440 px para formulário, captura acumulada por inputs de arquivo, remoção da prévia, upload/vínculo de foto fictícia, busca de transportadora e exclusão simples com perfil simulado de Marcelo. Os dez campos do Excel real foram comparados com leitura tipada independente; não houve envio nem cadastro desse arquivo para teste. Sessão real de Marcelo e câmera física Android/iPhone não foram verificadas.
 
 ## Atualização 1.5.1: ações no topo e cores
 
@@ -54,7 +68,8 @@ O banco continua no OneDrive, na pasta corporativa configurada. A API usa o toke
 
 Cancelamento utiliza `fretes.excluir_registro`, exige motivo e confirmação digitada, mantém cotação, propostas, anexos e vínculos, registra autor/data/motivo e encerra os estados operacionais de coleta/entrega. Registros cancelados não aceitam edição comum.
 
-Exclusão definitiva na API é exclusiva da identidade Microsoft normalizada `cesar.oliver@livionsolutions.com.br`; ser administrador ou ter `*` não concede essa capacidade a outra conta. Exige justificativa de 5 a 2.000 caracteres, confirmação `EXCLUIR <ID>` e eTag atual. Bloqueia dados de pagamentos/financeiro e referências externas identificadas no documento operacional. A regra não consulta sistemas financeiros externos sem vínculo no documento, pois não existe integração definida com eles neste módulo.
+A exclusão na API segue a regra atual da versão 1.6.0 descrita acima: Cesar e Marcelo, identidade Microsoft validada, confirmação simples por operação e eTag atual. Outro administrador ou email fornecido no corpo não concede essa capacidade. Bloqueios de pagamentos e de integridade continuam aplicados. A regra não consulta sistemas financeiros externos sem vínculo no documento operacional.
+
 
 São removidos a cotação e seus registros operacionais dependentes. Arquivos físicos, backups e o histórico de auditoria permanecem. Uma fotografia dos registros removidos e a justificativa são registradas antes da gravação em `access_audit`, tabela independente já existente no portal; após a gravação, outro evento confirma a conclusão. Falha da auditoria prévia interrompe a operação. OneDrive e Postgres não compartilham uma transação: uma falha após a gravação pode deixar apenas o evento de intenção, com a fotografia e o identificador da operação para reconciliação. O cliente deve recarregar antes de tentar novamente; eTag impede repetição sobre uma revisão antiga.
 
