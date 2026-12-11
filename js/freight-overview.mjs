@@ -1,5 +1,5 @@
 import{isOperationalRequest,pendingCollectionIds}from'./quote-v130.js';
-export const VERSION='1.5.1';
+export const VERSION='1.6.0';
 export const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 export function visualState(request,delivery={},today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'})){
  const status=normalize(request.status),state=normalize(delivery.status),marker=normalize(request.marcador?.cor||request.marcador_cor_historico);
