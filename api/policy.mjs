@@ -1,6 +1,6 @@
 import{validCnpj}from'./cnpj.mjs';
 export const OWNER='cesar.oliver@livionsolutions.com.br';
-export const VERSION='1.6.0';
+export const VERSION='1.9.0';
 export const DELETERS=new Set([OWNER,'marcelo.vilela@livionsolutions.com.br']);
 export const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 export const email=value=>String(value||'').trim().toLowerCase();
@@ -79,6 +79,7 @@ export function mergeSave(db,incoming,ctx){
     if(old&&['empresa_id','cliente_id','solicitacao_id','entidade_id','caminho_vinculado'].some(k=>old[k]!==row[k]))fail('Não é permitido transferir vínculos por esta operação.');
     if(/cancelad/.test(normalize(row.status))&&!/cancelad/.test(normalize(old?.status)))fail('Use Cancelar cotação e informe o motivo.');
     if((name==='opcoes_frete'&&((old?row.escolhida!==old.escolhida:row.escolhida===true)||(normalize(row.status)==='fechada'&&old?.status!==row.status)))||(name==='solicitacoes_cotacao'&&row.status==='Cotação escolhida'&&old?.status!==row.status)){if(!p.approve)fail('Sem permissão para aprovar cotação.');}
+    if(name==='cargas'){for(const key of ['peso_total','quantidade_volumes','quantidade_pecas','valor_nota'])if(row[key]!==old?.[key]&&row[key]!=null&&(row[key]===''||!Number.isFinite(Number(row[key]))||Number(row[key])<0||(['quantidade_volumes','quantidade_pecas'].includes(key)&&!Number.isInteger(Number(row[key])))))fail('Dados da carga inválidos.',400);}
     if(name==='anexos'){const path=String(row.caminho_vinculado||'');if(!old&&(!path.startsWith('Anexos/Fretes/'+request.id+'/')&&!path.startsWith('Fretes/'+request.id+'/')))fail('Caminho de anexo inválido.');if(!p.values&&row.tipo!=='foto_carga')fail('Documento contém valores restritos.');}
    }
    merged.set(row.id,row);changed.push({collection:name,id:row.id,requestId:row.solicitacao_id||row.id});
