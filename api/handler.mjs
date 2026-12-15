@@ -1,3 +1,4 @@
+import{chooseShipmentProposal,completeDelivery}from'./shipment-actions.mjs';
 import{VERSION,requireAccess,permissions,scopedData,mergeSave,recordInScope,validateReason,cancelRecord,deleteRecord,fail}from'./policy.mjs';
 import{requireImporter,buildImport}from'./excel-import.mjs';
 import{deleteItem}from'./delete-items.mjs';
@@ -14,6 +15,10 @@ export function createHandler({authenticate,repository,audit}){
    const ctx=requireAccess(await authenticate(req)),p=permissions(ctx);
    if(path==='/context'&&req.method==='GET')return out({permissions:p,user:ctx.user,version:VERSION});
    const repo=repository(req),loaded=await repo.load(),db=loaded.data;
+   if((path==='/proposal/choose'||path==='/delivery/complete')&&req.method==='POST'){
+    const body=await req.json();if(body.etag!==loaded.etag)fail('O banco mudou. Atualize antes de continuar.',412);const plan=path==='/proposal/choose'?chooseShipmentProposal(db,ctx,body):completeDelivery(db,ctx,body),operation=crypto.randomUUID(),kind=path==='/proposal/choose'?'FREIGHT_SHIPMENT_CHOICE':'FREIGHT_DELIVERY_COMPLETE';
+    await audit(ctx,kind+'_INTENT',plan.requestId,{operation,proposalId:plan.proposalId,requestIds:plan.requestIds,date:body.date,reason:body.reason});const now=new Date().toISOString();plan.data.meta={...db.meta,atualizado_em:now,atualizado_por:ctx.user.email};plan.data.historico_alteracoes.push({id:operation,entidade_id:plan.requestId,tipo:path==='/proposal/choose'?'transportadora_escolhida':'entrega_confirmada',usuario:ctx.user.email,data:now,detalhes:{proposalId:plan.proposalId,requestIds:plan.requestIds,date:body.date,reason:body.reason}});const etag=await repo.save(plan.data,loaded.etag);await audit(ctx,kind+'_COMMITTED',plan.requestId,{operation,etag});return out({ok:true,requestId:plan.requestId,etag});
+   }
    if(path==='/catalog/romaneio'&&req.method==='POST'){
     if(!p.catalogs&&!p.admin)fail('Sem permissão para cadastrar clientes e destinos.');const form=await req.formData(),file=form.get('file');let body;try{body=JSON.parse(String(form.get('data')||''))}catch{fail('Dados de romaneio inválidos.',400)}if(body.etag!==loaded.etag)fail('O banco mudou. Atualize antes de cadastrar.',412);
     if(!file||typeof file.arrayBuffer!=='function'||!String(file.name).toLowerCase().endsWith('.xlsx')||file.size<4||file.size>20971520)fail('Anexe um romaneio .xlsx de até 20 MB.',400);const bytes=await file.arrayBuffer(),signature=new Uint8Array(bytes,0,4);if(signature[0]!==80||signature[1]!==75||signature[2]!==3||signature[3]!==4)fail('Arquivo XLSX inválido.',400);
