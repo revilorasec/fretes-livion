@@ -1,5 +1,5 @@
-import{isOperationalRequest,pendingCollectionIds}from'./quote-v130.js';
-export const VERSION='1.6.0';
+import{isOperationalRequest,pendingCollectionIds}from'./quote-v130.js?v=1.7.0';
+export const VERSION='1.7.0';
 export const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 export function visualState(request,delivery={},today=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'})){
  const status=normalize(request.status),state=normalize(delivery.status),marker=normalize(request.marcador?.cor||request.marcador_cor_historico);
@@ -19,14 +19,14 @@ export function filterRequests(items,filters={}){
 }
 export function metricRequestIds(db,key,current=new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'})){
  const requests=(db.solicitacoes_cotacao||[]).filter(isOperationalRequest),ids=new Set(requests.map(x=>x.id));
- if(key==='open')return new Set(requests.filter(x=>!['entregue','cancelado','cancelada'].includes(normalize(x.status))).map(x=>x.id));
+ if(key==='open')return new Set(requests.filter(x=>!['entregue','cancelado','cancelada','nao_fechado'].includes(normalize(x.status))).map(x=>x.id));
  if(key==='quote')return new Set(requests.filter(x=>['cotando','aguardando_cotacoes','cotacoes_recebidas','em_analise'].includes(normalize(x.status))).map(x=>x.id));
  if(key==='collect')return pendingCollectionIds(db);
- const collected=new Set((db.coletas||[]).filter(x=>ids.has(x.solicitacao_id)&&(x.data_hora_efetiva||x.data_coleta||normalize(x.status)==='coletada')).map(x=>x.solicitacao_id)),terminal=new Set(['entregue','cancelada','devolvida_a_origem','extraviada']);
+ const collected=new Set((db.coletas||[]).filter(x=>ids.has(x.solicitacao_id)&&(x.data_hora_efetiva||x.data_coleta||normalize(x.status)==='coletada')).map(x=>x.solicitacao_id)),terminal=new Set(['entregue','cancelada','devolvida_a_origem','extraviada','nao_aplicavel_proposta_nao_fechada']);
  const deliveries=(db.entregas||[]).filter(x=>ids.has(x.solicitacao_id));
  return new Set(deliveries.filter(x=>{
   const state=normalize(x.status),due=x.data_agendada_cliente||x.data_prometida_transportadora||x.data_prevista_calculada;
-  if(key==='done')return state==='entregue'&&x.data_entrega_real;
+  if(key==='done')return state==='entregue';
   if(key==='transit')return ['coletada','a_caminho_do_cliente','aguardando_agendamento','retida_em_posto_fiscal_sefaz','ocorrencia_no_transporte'].includes(state)&&!x.data_entrega_real;
   if(key==='schedule')return collected.has(x.solicitacao_id)&&x.exige_agendamento===true&&!x.data_agendada_cliente&&!terminal.has(state);
   if(key==='expired')return x.data_agendada_cliente&&String(x.data_agendada_cliente).slice(0,10)<current&&!x.data_entrega_real&&!terminal.has(state);
