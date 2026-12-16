@@ -46,3 +46,16 @@ body.freight-app{--nav:#21486b;--nav2:#edf1f3;--bg:#f3f5f6;--ink:#20313d;--mut:#
 .workspace-kpis [data-metric="late"],.workspace-kpis [data-metric="expired"]{border-inline-start:4px solid #aa3d48}
 .workspace-kpis [data-metric="collect"],.workspace-kpis [data-metric="schedule"]{border-inline-start:4px solid #a46a00}
 .workspace-kpis [data-metric="done"]{color:var(--muted,#53687c)}
+
+@media screen {
+/* Cotação e acompanhamento */
+html[data-livion-app] .freight-app header:has(#pageTitle) [data-action="new-request"]:not(:disabled) {
+  background:#d7eafc!important;color:#143f70!important;border-color:#8eb5da!important;font-weight:700
+}
+html[data-livion-theme=dark] .freight-app header:has(#pageTitle) [data-action="new-request"]:not(:disabled) {
+  background:#294969!important;color:#f1f7ff!important;border-color:#6391b8!important
+}
+.freight-app .workspace-kpis [data-metric]:is([data-metric=late],[data-metric=expired]) {border-inline-start:4px solid #b44652!important}
+.freight-app .workspace-kpis [data-metric]:is([data-metric=collect],[data-metric=schedule]) {border-inline-start:4px solid #c18b30!important}
+.freight-app .workspace-kpis :is([data-metric=late],[data-metric=expired],[data-metric=collect],[data-metric=schedule]) {font-weight:600;font-variant-numeric:tabular-nums}
+}
