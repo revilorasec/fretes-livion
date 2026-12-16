@@ -1,13 +1,14 @@
+import{ongoingQuote}from'../js/deletion.mjs';
 import{validCnpj}from'./cnpj.mjs';
 export const OWNER='cesar.oliver@livionsolutions.com.br';
-export const VERSION='1.9.0';
+export const VERSION='1.9.1';
 export const DELETERS=new Set([OWNER,'marcelo.vilela@livionsolutions.com.br']);
 export const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 export const email=value=>String(value||'').trim().toLowerCase();
 export function fail(message,status=403){throw Object.assign(new Error(message),{status})}
 export const can=(ctx,key)=>ctx.administrator===true||ctx.actions?.includes('*')||ctx.actions?.includes('fretes.'+key);
 export function requireAccess(ctx){if(!ctx?.authenticated||!ctx.apps?.includes('fretes'))fail('Acesso ao aplicativo não autorizado.');return ctx}
-export function permissions(ctx){return{read:true,values:can(ctx,'visualizar_valores'),create:can(ctx,'criar_cotacao'),edit:can(ctx,'editar_cotacao'),catalogs:ctx.userType==='INTERNO'&&(can(ctx,'criar_cotacao')||can(ctx,'editar_cotacao')),approve:can(ctx,'aprovar_cotacao'),cancel:can(ctx,'excluir_registro'),permanentDelete:ctx.userType==='INTERNO'&&DELETERS.has(email(ctx.user?.email)),admin:ctx.administrator===true}}
+export function permissions(ctx){return{read:true,values:can(ctx,'visualizar_valores'),create:can(ctx,'criar_cotacao'),edit:can(ctx,'editar_cotacao'),catalogs:ctx.userType==='INTERNO'&&(can(ctx,'criar_cotacao')||can(ctx,'editar_cotacao')),approve:can(ctx,'aprovar_cotacao'),cancel:can(ctx,'excluir_registro'),deleteOngoing:can(ctx,'excluir_registro'),permanentDelete:ctx.userType==='INTERNO'&&DELETERS.has(email(ctx.user?.email)),admin:ctx.administrator===true}}
 export function inScope(ctx,row,db){
  const company=(db.empresas||[]).find(x=>x.id===row.empresa_id);
  const keys=[row.empresa_id,row.empresa_original,company?.codigo,company?.sigla,company?.nome_exibicao,...(company?.origens_historicas||[])].filter(Boolean).map(normalize);
@@ -109,7 +110,7 @@ export function validateReason(body,id,verb){if(verb==='EXCLUIR'&&body.confirmed
 export function financialBlock(value){if(!value||typeof value!=='object')return false;return Object.entries(value).some(([k,v])=>/pagamento|pagamentos|payment|financeiro|fatura|contas_pagar|conta_pagar|reembolso|^(pago|paga|paid|quitado|quitada|liquidado|liquidada)$/i.test(k)&&v!==null&&v!==false&&v!==''&&!(Array.isArray(v)&&!v.length)||/^(pago|paga|paid|quitado|quitada|liquidado|liquidada|reembolsado)$/.test(normalize(v))||financialBlock(v))}
 export function cancelRecord(db,ctx,id,reason){if(!permissions(ctx).cancel)fail('Sem permissão para cancelar.');const row=recordInScope(db,ctx,id),records=[row,...owned.flatMap(name=>(db[name]||[]).filter(x=>x.solicitacao_id===id))];if(financialBlock(records))fail('Registro possui bloqueio financeiro.',409);const result=structuredClone(db),r=result.solicitacoes_cotacao.find(x=>x.id===id);r.status='Cancelado';r.cancelamento={motivo:reason,usuario:ctx.user.email,data:new Date().toISOString()};for(const name of ['coletas','entregas'])for(const child of result[name]||[])if(child.solicitacao_id===id)child.status='cancelada';return result}
 export function deleteRecord(db,ctx,id,options={}){
- if(!permissions(ctx).permanentDelete)fail('Exclusão permitida somente para Cesar e Marcelo.');recordInScope(db,ctx,id);
+ const row=recordInScope(db,ctx,id),p=permissions(ctx);if(!p.permanentDelete&&!(p.deleteOngoing&&ongoingQuote(row)))fail('Sem permissão para excluir esta cotação.');
  const related=new Set([id]);let changed=true;while(changed){changed=false;for(const name of owned)for(const row of db[name]||[])if(related.has(row.solicitacao_id)||related.has(row.entidade_id)||related.has(row.carga_id)){if(!related.has(row.id)){related.add(row.id);changed=true}}}
  const snapshot={solicitacoes_cotacao:(db.solicitacoes_cotacao||[]).filter(x=>x.id===id)};
  for(const name of owned)snapshot[name]=(db[name]||[]).filter(x=>related.has(x.id));
