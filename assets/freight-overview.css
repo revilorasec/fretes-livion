@@ -39,3 +39,10 @@ body.freight-app{--nav:#21486b;--nav2:#edf1f3;--bg:#f3f5f6;--ink:#20313d;--mut:#
 
 .freight-app .photo-capture{border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.freight-app .photo-capture h3{font-size:14px;margin:0 0 10px}.freight-app .photo-previews{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}.freight-app .photo-previews figure{margin:0;min-width:0;border:1px solid var(--line);border-radius:8px;overflow:hidden;padding:6px}.freight-app .photo-previews img{width:100%;height:110px;object-fit:cover;border-radius:5px}.freight-app .photo-previews figcaption{font-size:11px;overflow-wrap:anywhere;margin:5px 0}.freight-app .photo-previews button{width:100%;min-height:44px}.freight-app .photo-count{font-size:12px;margin:10px 0}
 @media(max-width:760px){.freight-app input,.freight-app select,.freight-app textarea{font-size:16px}.freight-app button{min-height:44px}.freight-app .photo-capture .toolbar{display:grid;grid-template-columns:1fr 1fr}.freight-app .sticky-actions{padding-bottom:max(12px,env(safe-area-inset-bottom))}.freight-app .photo-previews{grid-template-columns:repeat(2,minmax(0,1fr))}.freight-app .wizard-card summary small{font-size:11px;max-width:55%}}
+
+/* Make the live operational queue easier to scan than historical totals. */
+.freight-app header [data-action="new-request"]{background:#194682!important;color:white!important;border-color:#194682!important;font-weight:700}
+.freight-app header [data-action="new-request"]:hover{background:#28588e!important}
+.workspace-kpis [data-metric="late"],.workspace-kpis [data-metric="expired"]{border-inline-start:4px solid #aa3d48}
+.workspace-kpis [data-metric="collect"],.workspace-kpis [data-metric="schedule"]{border-inline-start:4px solid #a46a00}
+.workspace-kpis [data-metric="done"]{color:var(--muted,#53687c)}
