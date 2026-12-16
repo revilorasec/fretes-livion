@@ -1,7 +1,7 @@
 {
-  "version": "1.9.0",
+  "version": "1.9.1",
   "module": "fretes",
-  "date": "2026-12-15",
+  "date": "2026-12-16",
   "api": "freight-api",
   "design": "expense-overview"
 }
