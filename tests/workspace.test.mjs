@@ -13,3 +13,15 @@ test('same invoice cannot silently change selection across conflicting cargo qua
 test('delivery confirmation preserves history and requires edit, valid date and proof or explicit explanation',()=>{const d=data();d.solicitacoes_cotacao[0].status='Em transporte';assert.throws(()=>completeDelivery(d,ctx(),{id:'TESTE-1',date:'2026-12-15'}));assert.throws(()=>completeDelivery(d,ctx(),{id:'TESTE-1',date:'2026-02-30',reason:'Confirmado pelo cliente'}));assert.throws(()=>completeDelivery(d,ctx({administrator:false,actions:[]}),{id:'TESTE-1',date:'2026-12-15',reason:'Confirmado pelo cliente'}));const p=completeDelivery(d,ctx(),{id:'TESTE-1',date:'2026-12-15',reason:'Confirmado pelo cliente'});assert.equal(p.data.solicitacoes_cotacao[0].status,'Entregue');assert.equal(p.data.entregas[0].data_entrega_real,'2026-12-15');assert.deepEqual(p.data.anexos,d.anexos);assert.equal(d.solicitacoes_cotacao[0].status,'Em transporte')});
 test('cargo uses actual related cargo only when unambiguous and never crosses a destination',()=>{const d=data(),r=d.solicitacoes_cotacao[0];d.cargas[0].peso_total=null;r.peso_total=null;assert.equal(resolveCargo(d,r).peso_total,2);assert.equal(resolveCargo(d,r).shared,true);d.solicitacoes_cotacao.find(x=>x.id==='RELATED').destino_original='Other';assert.equal(resolveCargo(d,r).peso_total,null)});
 test('new endpoints enforce etag and audit before persistence, with no writes on failure',async()=>{for(const [etag,expected]of[['old',412],['v1',200]]){let writes=0,events=[];const h=createHandler({authenticate:async()=>ctx(),repository:()=>({load:async()=>({data:data(),etag:'v1'}),save:async()=>{writes++;events.push('save');return'v2'}}),audit:async(_,action)=>events.push(action)});const r=await h(new Request('https://test/freight-api/proposal/choose',{method:'POST',body:JSON.stringify({id:'o2',etag})}));assert.equal(r.status,expected);assert.equal(writes,expected===200?1:0);if(writes)assert.deepEqual(events,['FREIGHT_SHIPMENT_CHOICE_INTENT','save','FREIGHT_SHIPMENT_CHOICE_COMMITTED'])}});
+
+test('galeria omite cópias históricas vazias e preserva os vínculos originais',()=>{
+ const d=data(),id=d.solicitacoes_cotacao[0].id;
+ const copy={tipo:'foto_carga',id:'copy',solicitacao_id:id,vinculo_inferido:'nome',nome_original:'foto (1).jpg',tamanho:0,hash_sha256:'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'};
+ d.anexos=[copy,{...copy,id:'original',nome_original:'foto.jpg',tamanho:80,hash_sha256:'outra'},
+  {...copy,id:'real',tamanho:64,hash_sha256:'outra'},{...copy,id:'sem-tamanho',tamanho:null},
+  {...copy,id:'manual',vinculo_inferido:false},{...copy,id:'outro',tipo:'romaneio'}];
+ const before=structuredClone(d),shown=scopeDatabase(d);
+ assert.deepEqual(shown.anexos.map(a=>a.id),['original','real','sem-tamanho','manual','outro']);
+ assert.equal(documentGroups(shown).flatMap(g=>g.files).some(a=>a.id==='copy'),false);
+ assert.deepEqual(d,before);
+});

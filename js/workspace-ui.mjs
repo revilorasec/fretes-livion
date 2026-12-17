@@ -2,7 +2,7 @@ import{rankProposals}from'./proposal-ranking.mjs?v=1.9.1';
 import{ongoingQuote}from'./deletion.mjs?v=1.9.1';
 
 
-import{scopeDatabase,shipmentGroups,proposalGroups,documentGroups,matchesRequest,locationKey,norm,resolveCargo}from'./workspace-domain.mjs';
+import{scopeDatabase,shipmentGroups,proposalGroups,documentGroups,matchesRequest,locationKey,norm,resolveCargo}from'./workspace-domain.mjs?v=1.9.2';
 
 import{sortHistory,escapeHtml as esc}from'./history-gallery.mjs';
 
