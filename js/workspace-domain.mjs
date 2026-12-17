@@ -2,9 +2,16 @@ import{comparisonKey}from'./proposal-comparison.mjs';
 export const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');
 export const locationKey=r=>norm([r.cidade_destino,r.uf_destino].filter(Boolean).join(' / '));
 export function matchesRequest(r,f={}){return(!f.company||r.empresa_id===f.company)&&(!f.client||r.cliente_id===f.client)&&(!f.location||locationKey(r)===f.location)&&(!f.note||(r.notas||[]).some(n=>norm(n).includes(norm(f.note))))&&(!f.from||String(r.data_solicitacao||'').slice(0,10)>=f.from)&&(!f.to||String(r.data_solicitacao||'').slice(0,10)<=f.to)}
+// Somente na apresentação. Não retirar referências do cadastro nem da gravação.
+const EMPTY_SHA256='e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+export function isEmptyPhotoCopy(file){
+ return file.tipo==='foto_carga' && !!file.vinculo_inferido && file.tamanho===0 &&
+  file.hash_sha256===EMPTY_SHA256 && / \(\d+\)\.[^.]+$/.test(file.nome_original||'');
+}
 export function scopeDatabase(db,f={}){
  const requests=(db.solicitacoes_cotacao||[]).filter(r=>matchesRequest(r,f)),ids=new Set(requests.map(x=>x.id)),out={...db,solicitacoes_cotacao:requests};
  for(const key of ['opcoes_frete','cargas','coletas','entregas','volumes','anexos'])out[key]=(db[key]||[]).filter(x=>ids.has(x.solicitacao_id)||key==='anexos'&&!x.solicitacao_id&&(!f.company||x.empresa_id===f.company)&&(!f.client||[x.cliente_id,x.entidade_id].includes(f.client))&&!f.location);
+ out.anexos=out.anexos.filter(a=>!isEmptyPhotoCopy(a));
  const clients=new Set(requests.map(x=>x.cliente_id));for(const link of db.vinculos_empresa_cliente||[])if(!f.company||link.empresa_id===f.company)clients.add(link.cliente_id);
  out.empresas=(db.empresas||[]).filter(x=>!f.company||x.id===f.company);out.clientes=(db.clientes||[]).filter(x=>(!f.client||x.id===f.client)&&(!f.company||clients.has(x.id)));const clientIds=new Set(out.clientes.map(x=>x.id));out.enderecos=(db.enderecos||[]).filter(x=>clientIds.has(x.cliente_id)&&(!f.location||norm([x.cidade,x.uf].filter(Boolean).join(' / '))===f.location));return out;
 }
