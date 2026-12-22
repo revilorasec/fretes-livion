@@ -13,6 +13,7 @@ const fixtureSource=fs.readFileSync(path.join(root,'tests/security.test.mjs'),'u
 const fixture=Function(fixtureSource.slice(fixtureSource.indexOf('export const fixture='),fixtureSource.indexOf('function harness(')).replaceAll('export const ','const ')+';return {fixture,context}')();
 
 let db=fixture.fixture(),etag='r1',saves=0,exports=0,uploads=0;
+db.opcoes_frete[0].transportadora_original='Braspress Terrestre';db.transportadoras[0].nome_exibicao='Braspress Terrestre';
 
 for(const [i,price]of[[1,150],[2,120]]){db.solicitacoes_cotacao.push({id:'COMPARE-'+i,empresa_id:'e1',cliente_id:'c1',empresa_original:'LIVION',cliente_original:'Cliente fictício',notas:['987'],uf_destino:'SP',cidade_destino:'São Paulo',destino_original:'Rua Alfa, 10',data_solicitacao:'2026-12-02',status:'Não fechado',criado_por:'Importação Excel'});db.opcoes_frete.push({id:'COM-P'+i,solicitacao_id:'COMPARE-'+i,transportadora_original:'Transportadora '+i,valor:price,status:'Não fechada',escolhida:false});db.coletas.push({id:'COM-C'+i,solicitacao_id:'COMPARE-'+i,status:'aguardando_solicitacao',data_coleta:'2026-12-03',data_hora_efetiva:'2026-12-03'})}
 
@@ -32,7 +33,7 @@ const server=http.createServer(async(req,res)=>{try{const url=new URL(req.url,'h
 
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 
-const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--disable-gpu','--no-first-run','--disable-extensions','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+path.join(output,'chrome-profile-'+Date.now()),'about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
+const chrome=spawn(process.env.FRETES_CHROME||'C:/Program Files/Google/Chrome/Application/chrome.exe',[...(process.platform==='linux'?['--no-sandbox','--disable-dev-shm-usage']:[]),'--headless=new','--disable-gpu','--no-first-run','--disable-extensions','--disable-background-networking','--remote-debugging-port=0','--user-data-dir='+path.join(output,'chrome-profile-'+Date.now()),'about:blank'],{windowsHide:true,stdio:['ignore','ignore','pipe']});
 
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));let logs='',socket;chrome.stderr.on('data',x=>logs+=x);const errors=[];
 
@@ -64,7 +65,14 @@ try{
 
  await input('#globalCompany','e2','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 cotação/);await click('[data-view=historico]');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 cotação/);assert.equal(await evaluate("document.querySelector('#main').textContent.includes('COMPARE-1')"),false);await click('[data-ws=clear-global]');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/4 cotação/);
 
- assert.equal(await evaluate("document.querySelector('#workspaceFilters').textContent.includes('Aplicar')"),false);await input('#filterNote','987');await until("document.querySelector('.result-count').textContent.includes('2 cotação')");assert.equal(await evaluate("document.activeElement.id==='filterNote'"),true);await input('#filterClient','c2','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/0 cotação/);await input('#filterClient','','change');
+ assert.equal(await evaluate("document.querySelector('#workspaceFilters').textContent.includes('Aplicar')"),false);
+ await input('#filterCarrier','braspress terrestre','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 cotação/);assert.match(await evaluate("document.querySelector('.shipment-list').textContent"),/Vencedora: Braspress Terrestre/);
+ await input('#filterCarrierSelection','chosen','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 cotação/);
+ await input('#filterCarrier','transportadora 1','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/0 cotação/);
+ await input('#filterCarrierSelection','','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 cotação/);
+ await click('#clearWorkspaceFilters');await input('#workspaceSearch','BRASPRESS');await until("document.querySelector('.result-count').textContent.includes('1 cotação')");
+ await click('#main [data-action=open]');assert.match(await evaluate("document.querySelector('.freight-summary').textContent"),/Transportadora vencedoraBraspress Terrestre/);await click('[data-action=close-modal]');await click('#clearWorkspaceFilters');
+ await input('#filterNote','987');await until("document.querySelector('.result-count').textContent.includes('2 cotação')");assert.equal(await evaluate("document.activeElement.id==='filterNote'"),true);await input('#filterClient','c2','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/0 cotação/);await input('#filterClient','','change');
 
  await click('[data-view=andamento]');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 carga/);assert.equal(await evaluate("document.querySelectorAll('.shipment-row').length"),1);await screenshot('grouped-ongoing-desktop');await click('#main [data-action=open]');assert.equal(await evaluate("document.querySelectorAll('#detailCompare .proposal').length"),2);assert.match(await evaluate("document.querySelector('#detailCompare .cargo-summary').textContent"),/Volumes3/);await click('#detailCompare [data-ws=choose][data-id=COM-P2]');await until("document.querySelector('#modalBody .summary-reference')?.textContent==='Cotação COMPARE-2'");assert.equal(db.opcoes_frete.filter(p=>p.solicitacao_id.startsWith('COMPARE-')&&p.escolhida).length,1);assert.equal(db.solicitacoes_cotacao.find(r=>r.id==='COMPARE-2').status,'Cotação escolhida');await click('[data-action=close-modal]');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/0 carga/);
 
