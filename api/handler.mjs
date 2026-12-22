@@ -1,3 +1,4 @@
+import{buildFreightReport}from'./export-report.mjs';
 import{chooseShipmentProposal,completeDelivery}from'./shipment-actions.mjs';
 import{VERSION,requireAccess,permissions,scopedData,mergeSave,recordInScope,validateReason,cancelRecord,deleteRecord,fail}from'./policy.mjs';
 import{requireImporter,buildImport}from'./excel-import.mjs';
@@ -53,7 +54,7 @@ export function createHandler({authenticate,repository,audit}){
     const etag=await repo.save(plan.data,loaded.etag);await audit(ctx,'FREIGHT_EXCEL_IMPORT_COMMITTED',operation,{report:plan.report,etag,backupPath});return out({ok:true,etag,operation,backupPath,report:plan.report});
    }
    if(path==='/data'&&req.method==='GET')return out({data:scopedData(db,ctx),etag:loaded.etag,permissions:p,version:VERSION});
-   if(path==='/export'&&req.method==='GET'){const data=scopedData(db,ctx),rows=data.solicitacoes_cotacao.map(r=>{const proposal=data.opcoes_frete.find(x=>x.solicitacao_id===r.id&&x.escolhida),cargo=data.cargas.find(x=>x.solicitacao_id===r.id);return{ID:r.id,Empresa:r.empresa_original,Cliente:r.cliente_original,Destino:[r.cidade_destino,r.uf_destino].filter(Boolean).join(' / '),Status:r.status,Data:r.data_solicitacao,Notas:(r.notas||[]).join(', '),...(p.values?{'Frete escolhido':proposal?.valor??null,'Quantidade de peças':cargo?.quantidade_pecas??null,'Frete por peça':proposal?.valor!=null&&cargo?.quantidade_pecas>0?proposal.valor/cargo.quantidade_pecas:null}:{})}});return out({rows,version:VERSION})}
+   if(path==='/export'&&req.method==='GET'){const data=scopedData(db,ctx);return out({...buildFreightReport(data,{values:p.values}),version:VERSION})}
    if(path==='/data'&&req.method==='PUT'){
     if(!p.create&&!p.edit&&!p.admin)fail('Sem permissão para gravar.');
     const body=await req.json();if(body.etag!==loaded.etag)fail('Conflito: atualize os dados antes de salvar.',412);

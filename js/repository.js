@@ -47,6 +47,7 @@ export class ApiRepository{
  async upload(path,file){const m=/^(?:Anexos\/)?Fretes\/([^/]+)\/([^/]+)\//.exec(path);if(!m)throw Error('Caminho de anexo inválido');const result=await(await this.req('/upload?id='+encodeURIComponent(m[1])+'&stage='+encodeURIComponent(m[2]),{method:'POST',headers:{'Content-Type':file.type,'X-File-Name':encodeURIComponent(file.name)},body:file})).json();this.uploadPaths??=new Map();this.uploadPaths.set(path,result.path);return result}
  async remove(path){return(await this.req('/upload',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:this.uploadPaths?.get(path)||path})})).json()}
  async fileUrl(path){const id=this.attachments?.find(x=>x.caminho_vinculado===path)?.id;if(!id)throw Error('Anexo não autorizado');return URL.createObjectURL(await(await this.req('/attachment?id='+encodeURIComponent(id))).blob())}
+ async exportReport(){return(await this.req('/export')).json()}
  async export(){return(await(await this.req('/export')).json()).rows}
  async recordAction(action,id,reason,confirmation,etag){return(await this.req('/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,reason,confirmation,etag})})).json()}
 }
