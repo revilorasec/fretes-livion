@@ -1,7 +1,7 @@
 import{ongoingQuote}from'../js/deletion.mjs';
 import{validCnpj}from'./cnpj.mjs';
 export const OWNER='cesar.oliver@livionsolutions.com.br';
-export const VERSION='1.9.1';
+export const VERSION='1.10.0';
 export const DELETERS=new Set([OWNER,'marcelo.vilela@livionsolutions.com.br']);
 export const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
 export const email=value=>String(value||'').trim().toLowerCase();

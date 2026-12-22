@@ -51,7 +51,7 @@ try{
 
  await send('Runtime.enable');await send('Page.enable');
 
- await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.PortalLivionAccessProvider={getAccessContext:async()=>({name:'Usuário fictício',permissions:['fretes.acessar'],mode:'graph',getAccessToken:async()=>new URL(location.href).searchParams.get('profile')||'owner'})};window.__downloadNames=[];HTMLAnchorElement.prototype.click=function(){window.__downloadNames.push(this.download)};`});
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`window.PortalLivionAccessProvider={getAccessContext:async()=>({name:'Usuário fictício',permissions:['fretes.acessar'],mode:'graph',getAccessToken:async()=>new URL(location.href).searchParams.get('profile')||'owner'})};window.__downloadNames=[];HTMLAnchorElement.prototype.click=function(){window.__downloadNames.push(this.download)};window.__exportBlobs=[];window.__createObjectURL=URL.createObjectURL.bind(URL);URL.createObjectURL=blob=>{if(blob.type==='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')window.__exportBlobs.push(blob);return window.__createObjectURL(blob)};`});
 
  const screenshot=async name=>{const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(shot.data,'base64'))};
 
@@ -68,6 +68,7 @@ try{
  assert.equal(await evaluate("document.querySelector('#workspaceFilters').textContent.includes('Aplicar')"),false);
  await input('#filterCarrier','braspress terrestre','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 cotação/);assert.match(await evaluate("document.querySelector('.shipment-list').textContent"),/Vencedora: Braspress Terrestre/);
  await input('#filterCarrierSelection','chosen','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 cotação/);
+ await click('#exportWorkspace');await until("window.__downloadNames.some(n=>n.endsWith('.xlsx'))");assert.equal(exports,1);assert.equal(await evaluate("window.__exportBlobs.length"),1);assert.equal(await evaluate("window.__exportBlobs[0].type"),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');assert.equal(await evaluate("window.__exportBlobs[0].arrayBuffer().then(b=>new TextDecoder().decode(b).includes('COMPARE-1'))"),false);assert.equal(await evaluate("window.__exportBlobs[0].arrayBuffer().then(b=>new DataView(b).getUint32(0,true))"),0x04034b50);
  await input('#filterCarrier','transportadora 1','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/0 cotação/);
  await input('#filterCarrierSelection','','change');assert.match(await evaluate("document.querySelector('.result-count').textContent"),/1 cotação/);
  await click('#clearWorkspaceFilters');await input('#workspaceSearch','BRASPRESS');await until("document.querySelector('.result-count').textContent.includes('1 cotação')");
